@@ -17,13 +17,26 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+function CredixIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className="shrink-0">
+      <path d="M12 3C7 3 3 7 3 12s4 9 9 9 9-4 9-9-4-9-9-9z" stroke="currentColor" strokeWidth="1.5" fill="none" />
+      <circle cx="9" cy="10" r="1.5" fill="currentColor" />
+      <circle cx="15" cy="10" r="1.5" fill="currentColor" />
+      <path d="M9 15s1 1.5 3 1.5 3-1.5 3-1.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M12 3V1M12 23v-2" stroke="currentColor" strokeWidth="1" strokeLinecap="round" opacity="0.5" />
+    </svg>
+  );
+}
+
 const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
-  { href: "/add-transaction", label: "Add Transaction", icon: PlusCircle },
-  { href: "/reports", label: "Reports", icon: BarChart3 },
-  { href: "/profile", label: "Profile", icon: User },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, special: false },
+  { href: "/transactions", label: "Transactions", icon: ArrowLeftRight, special: false },
+  { href: "/add-transaction", label: "Add Transaction", icon: PlusCircle, special: false },
+  { href: "/reports", label: "Reports", icon: BarChart3, special: false },
+  { href: "/profile", label: "Profile", icon: User, special: false },
+  { href: "/settings", label: "Settings", icon: Settings, special: false },
+  { href: "/assistant", label: "Credix Assistant", icon: CredixIcon, special: true },
 ];
 
 interface SidebarProps {
@@ -68,8 +81,36 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
       </div>
 
       <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        {NAV_ITEMS.map(({ href, label, icon: Icon, special }) => {
           const active = location === href || location.startsWith(href + "/");
+          if (special) {
+            return (
+              <Link key={href} href={href}>
+                <a
+                  className={cn(
+                    "flex items-center gap-3 px-2 py-2 rounded-lg text-sm font-medium transition-all duration-200 mt-2",
+                    active
+                      ? "bg-[#6c63ff]/20 text-[#6c63ff] border border-[#6c63ff]/40"
+                      : "text-[#6c63ff]/70 hover:bg-[#6c63ff]/10 hover:text-[#6c63ff] border border-transparent hover:border-[#6c63ff]/20",
+                    collapsed && "justify-center px-0",
+                  )}
+                  title={collapsed ? label : undefined}
+                >
+                  <span className={cn(active && "animate-pulse")}>
+                    <Icon size={16} />
+                  </span>
+                  {!collapsed && (
+                    <span className="flex items-center gap-1.5">
+                      {label}
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-[#6c63ff]/20 text-[#6c63ff] leading-none">
+                        AI
+                      </span>
+                    </span>
+                  )}
+                </a>
+              </Link>
+            );
+          }
           return (
             <Link key={href} href={href}>
               <a

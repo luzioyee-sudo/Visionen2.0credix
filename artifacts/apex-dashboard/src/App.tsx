@@ -12,6 +12,7 @@ import AddTransaction from "@/pages/AddTransaction";
 import Reports from "@/pages/Reports";
 import Profile from "@/pages/Profile";
 import Settings from "@/pages/Settings";
+import Assistant from "@/pages/Assistant";
 import { useEffect } from "react";
 
 const queryClient = new QueryClient({
@@ -59,6 +60,9 @@ function Router() {
       </Route>
       <Route path="/settings">
         {() => <ProtectedRoute component={Settings} />}
+      </Route>
+      <Route path="/assistant">
+        {() => <ProtectedRoute component={Assistant} />}
       </Route>
       <Route component={NotFound} />
     </Switch>
