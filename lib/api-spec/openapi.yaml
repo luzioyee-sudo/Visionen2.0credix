@@ -1,22 +1,29 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: APEX Finance Dashboard API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: Auth
+    description: Browser and mobile authentication endpoints.
+  - name: transactions
+    description: Financial transaction operations
+  - name: profile
+    description: User profile operations
+  - name: reports
+    description: Financial report operations
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,7 +31,319 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/user:
+    get:
+      tags: [Auth]
+      operationId: getCurrentAuthUser
+      summary: Get the currently authenticated user
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+      responses:
+        '200':
+          description: Auth status resolved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUserEnvelope'
+
+  /login:
+    get:
+      tags: [Auth]
+      operationId: beginBrowserLogin
+      summary: Start the browser OIDC login flow
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to the OIDC authorization endpoint.
+
+  /callback:
+    get:
+      tags: [Auth]
+      operationId: handleBrowserLoginCallback
+      summary: Complete the browser OIDC login flow
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: iss
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uri
+      responses:
+        '302':
+          description: Redirect after login.
+
+  /logout:
+    get:
+      tags: [Auth]
+      operationId: logoutBrowserSession
+      summary: Clear the session and begin OIDC logout
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+      responses:
+        '302':
+          description: Redirect to the OIDC provider logout URL.
+
+  /transactions:
+    get:
+      tags: [transactions]
+      operationId: listTransactions
+      summary: List all transactions for the current user
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [income, expense]
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transaction"
+        "401":
+          description: Unauthorized
+    post:
+      tags: [transactions]
+      operationId: createTransaction
+      summary: Create a new transaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionInput"
+      responses:
+        "201":
+          description: Created transaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "401":
+          description: Unauthorized
+
+  /transactions/stats:
+    get:
+      tags: [transactions]
+      operationId: getTransactionStats
+      summary: Get aggregated stats for the current user
+      responses:
+        "200":
+          description: Transaction stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionStats"
+        "401":
+          description: Unauthorized
+
+  /transactions/monthly:
+    get:
+      tags: [transactions]
+      operationId: getMonthlyBreakdown
+      summary: Get monthly income/expense breakdown for the past 12 months
+      responses:
+        "200":
+          description: Monthly breakdown data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MonthlyBreakdown"
+        "401":
+          description: Unauthorized
+
+  /transactions/by-category:
+    get:
+      tags: [transactions]
+      operationId: getTransactionsByCategory
+      summary: Get totals grouped by category
+      responses:
+        "200":
+          description: Category totals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryTotal"
+        "401":
+          description: Unauthorized
+
+  /transactions/{id}:
+    put:
+      tags: [transactions]
+      operationId: updateTransaction
+      summary: Update an existing transaction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionUpdate"
+      responses:
+        "200":
+          description: Updated transaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+    delete:
+      tags: [transactions]
+      operationId: deleteTransaction
+      summary: Delete a transaction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deletion success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteSuccess"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+
+  /profile:
+    get:
+      tags: [profile]
+      operationId: getProfile
+      summary: Get the current user's profile
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Unauthorized
+    put:
+      tags: [profile]
+      operationId: updateProfile
+      summary: Update the current user's profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileUpdate"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Unauthorized
+
+  /reports:
+    get:
+      tags: [reports]
+      operationId: getReports
+      summary: Get financial reports for a date range
+      parameters:
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Financial reports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinancialReports"
+        "401":
+          description: Unauthorized
+
 components:
+  parameters:
+    AuthorizationSessionHeader:
+      name: Authorization
+      in: header
+      required: false
+      description: Opaque session token — `Bearer <sid>`.
+      schema:
+        type: string
+    SessionCookie:
+      name: sid
+      in: cookie
+      required: false
+      description: Browser session cookie.
+      schema:
+        type: string
+
   schemas:
     HealthStatus:
       type: object
@@ -34,3 +353,216 @@ components:
       required:
         - status
 
+    AuthUser:
+      type: object
+      required: [id, email, firstName, lastName, profileImageUrl]
+      properties:
+        id:
+          type: string
+        email:
+          type: [string, 'null']
+          format: email
+        firstName:
+          type: [string, 'null']
+        lastName:
+          type: [string, 'null']
+        profileImageUrl:
+          type: [string, 'null']
+
+    AuthUserEnvelope:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - $ref: '#/components/schemas/AuthUser'
+            - type: 'null'
+
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    DeleteSuccess:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+
+    Transaction:
+      type: object
+      required: [id, userId, description, amount, type, category, date, createdAt]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        description:
+          type: string
+        amount:
+          type: number
+          description: Amount in dollars (not cents)
+        type:
+          type: string
+          enum: [income, expense]
+        category:
+          type: string
+        date:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    TransactionInput:
+      type: object
+      required: [description, amount, type, category, date]
+      properties:
+        description:
+          type: string
+          minLength: 1
+        amount:
+          type: number
+          exclusiveMinimum: 0
+        type:
+          type: string
+          enum: [income, expense]
+        category:
+          type: string
+          minLength: 1
+        date:
+          type: string
+          format: date-time
+
+    TransactionUpdate:
+      type: object
+      properties:
+        description:
+          type: string
+          minLength: 1
+        amount:
+          type: number
+          exclusiveMinimum: 0
+        type:
+          type: string
+          enum: [income, expense]
+        category:
+          type: string
+          minLength: 1
+        date:
+          type: string
+          format: date-time
+
+    TransactionStats:
+      type: object
+      required: [totalIncome, totalExpense, netProfit, transactionCount]
+      properties:
+        totalIncome:
+          type: number
+        totalExpense:
+          type: number
+        netProfit:
+          type: number
+        transactionCount:
+          type: integer
+
+    MonthlyBreakdown:
+      type: object
+      required: [month, year, income, expense]
+      properties:
+        month:
+          type: string
+        year:
+          type: integer
+        income:
+          type: number
+        expense:
+          type: number
+
+    CategoryTotal:
+      type: object
+      required: [category, type, total, count]
+      properties:
+        category:
+          type: string
+        type:
+          type: string
+          enum: [income, expense]
+        total:
+          type: number
+        count:
+          type: integer
+
+    UserProfile:
+      type: object
+      required: [id, replId, email, firstName, lastName, createdAt]
+      properties:
+        id:
+          type: integer
+        replId:
+          type: string
+        email:
+          type: [string, 'null']
+        firstName:
+          type: [string, 'null']
+        lastName:
+          type: [string, 'null']
+        profileImageUrl:
+          type: [string, 'null']
+        bio:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+
+    ProfileUpdate:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+          format: email
+        bio:
+          type: string
+
+    IncomeStatement:
+      type: object
+      required: [revenues, expenses, netIncome]
+      properties:
+        revenues:
+          type: number
+        expenses:
+          type: number
+        netIncome:
+          type: number
+
+    FinancialReports:
+      type: object
+      required: [incomeStatement, periodStart, periodEnd]
+      properties:
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        incomeStatement:
+          $ref: "#/components/schemas/IncomeStatement"
+        topIncomeCategories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryTotal"
+        topExpenseCategories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryTotal"
+        monthlyTrend:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthlyBreakdown"
